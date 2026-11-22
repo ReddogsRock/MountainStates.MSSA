@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Creating an Event &ndash; MSSA How-To</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rokkitt:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --cream: #FAF8F3;
+    --white: #FFFFFF;
+    --ink: #2c2318;
+    --ink-soft: #5a4a38;
+    --brown: #8B6F47;
+    --brown-dark: #6d5838;
+    --brown-darker: #5a4a38;
+    --tan: #E5D4B8;
+    --tan-light: #f0e6d4;
+    --tan-lighter: #f5f0e8;
+    --tan-darker: #c9b896;
+    --warning: #c9a034;
+    --warning-ink: #7a6020;
+    --warning-bg: #fff8e9;
+    --success: #5a8a4a;
+    --success-bg: #eef5ea;
+    --rail: var(--tan-darker);
+
+    --bg: var(--cream);
+    --surface: var(--white);
+    --text: var(--ink);
+    --text-soft: var(--ink-soft);
+    --accent: var(--brown);
+    --accent-strong: var(--brown-dark);
+    --card-border: var(--tan-darker);
+    --chip-bg: var(--tan-lighter);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #221a10;
+      --surface: #2c2115;
+      --text: #f2e9da;
+      --text-soft: #cdbda0;
+      --accent: #d8b98a;
+      --accent-strong: #e8cea0;
+      --card-border: #4a3a26;
+      --chip-bg: #3a2d1c;
+      --rail: #4a3a26;
+      --warning-bg: #3a2f12;
+      --warning-ink: #e3c877;
+      --success-bg: #1f2e1a;
+      --success: #8fc17e;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #221a10;
+    --surface: #2c2115;
+    --text: #f2e9da;
+    --text-soft: #cdbda0;
+    --accent: #d8b98a;
+    --accent-strong: #e8cea0;
+    --card-border: #4a3a26;
+    --chip-bg: #3a2d1c;
+    --rail: #4a3a26;
+    --warning-bg: #3a2f12;
+    --warning-ink: #e3c877;
+    --success-bg: #1f2e1a;
+    --success: #8fc17e;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Public Sans", "Segoe UI", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  h1, h2, h3 { font-family: "Rokkitt", Georgia, serif; text-wrap: balance; color: var(--text); }
+
+  a { color: var(--accent-strong); }
+  a:not(.series-item) { text-decoration-color: var(--card-border); }
+
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 40px 24px 96px;
+  }
+
+  /* ---------- Header ---------- */
+
+  .masthead {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 32px;
+  }
+
+  .eyebrow {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent-strong);
+  }
+
+  .masthead h1 {
+    margin: 0;
+    font-size: clamp(32px, 5vw, 44px);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .masthead p {
+    margin: 4px 0 0;
+    color: var(--text-soft);
+    font-size: 17px;
+    max-width: 58ch;
+  }
+
+  /* ---------- Series stepper ---------- */
+
+  .series {
+    display: flex;
+    gap: 10px;
+    margin: 28px 0 8px;
+    flex-wrap: wrap;
+  }
+
+  .series-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--card-border);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-soft);
+    background: var(--surface);
+  }
+
+  .series-item .n {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    background: var(--chip-bg);
+    color: var(--text-soft);
+  }
+
+  .series-item.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--white, #fff);
+  }
+  .series-item.active .n { background: rgba(255,255,255,0.25); color: #fff; }
+
+  a.series-item {
+    text-decoration: none;
+    cursor: pointer;
+  }
+  a.series-item:hover { border-color: var(--accent); color: var(--accent-strong); }
+
+  hr.divider {
+    border: none;
+    border-top: 1px solid var(--card-border);
+    margin: 36px 0;
+  }
+
+  /* ---------- Steps ---------- */
+
+  .steps { position: relative; }
+
+  .step {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    gap: 20px;
+    padding-bottom: 44px;
+    position: relative;
+  }
+
+  .step:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 23px;
+    top: 48px;
+    bottom: -4px;
+    width: 2px;
+    background: var(--rail);
+  }
+
+  .step-num {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    font-family: "Rokkitt", serif;
+    font-weight: 600;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    z-index: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .step-body h2 {
+    margin: 2px 0 8px;
+    font-size: 22px;
+    font-weight: 600;
+  }
+
+  .step-body p { margin: 0 0 14px; }
+  .step-body p:last-of-type { margin-bottom: 0; }
+
+  .step-body ul {
+    margin: 0 0 14px;
+    padding-left: 20px;
+  }
+  .step-body li { margin-bottom: 6px; }
+
+  kbd.field {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--chip-bg);
+    color: var(--accent-strong);
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--card-border);
+  }
+
+  figure {
+    margin: 16px 0 0;
+  }
+
+  figure img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+    box-shadow: 0 2px 10px rgba(44, 35, 24, 0.08);
+  }
+
+  figcaption {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text-soft);
+    font-style: italic;
+  }
+
+  .callout {
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin: 16px 0 0;
+    font-size: 15px;
+  }
+
+  .callout.note {
+    background: var(--warning-bg);
+    color: var(--warning-ink);
+    border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  }
+
+  .callout.tip {
+    background: var(--success-bg);
+    color: var(--success);
+    border: 1px solid color-mix(in srgb, var(--success) 35%, transparent);
+  }
+
+  .callout strong { font-weight: 700; }
+
+  /* ---------- Closing ---------- */
+
+  .closing {
+    background: var(--surface);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 28px 28px 24px;
+    margin-top: 12px;
+  }
+
+  .closing h2 {
+    margin: 0 0 10px;
+    font-size: 20px;
+  }
+
+  .status-pair {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: 16px 0 18px;
+  }
+
+  .status-card {
+    flex: 1 1 220px;
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    background: var(--bg);
+  }
+
+  .status-card .pill {
+    display: inline-block;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+
+  .pill.approved { background: var(--success-bg); color: var(--success); }
+  .pill.pending { background: var(--warning-bg); color: var(--warning-ink); }
+
+  .status-card p { margin: 0; font-size: 14px; color: var(--text-soft); }
+
+  .next-up {
+    font-size: 14px;
+    color: var(--text-soft);
+    padding-top: 16px;
+    border-top: 1px solid var(--card-border);
+  }
+
+  .next-up strong { color: var(--text); }
+
+  @media (max-width: 520px) {
+    .step { grid-template-columns: 36px 1fr; gap: 14px; }
+    .step-num { width: 36px; height: 36px; font-size: 16px; }
+    .step:not(:last-child)::before { left: 17px; top: 36px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="masthead">
+    <span class="eyebrow">MSSA &middot; Trial Secretary Guide</span>
+    <h1>Creating an Event</h1>
+    <p>How to add a new trial to the MSSA site, from the Sanctioning Info menu through saving it. Takes about five minutes.</p>
+  </div>
+
+  <div class="series">
+    <span class="series-item active"><span class="n">1</span> Create an Event</span>
+    <a class="series-item" href="../taking-entries/index.html"><span class="n">2</span> Take Entries</a>
+    <a class="series-item" href="../adding-scores/index.html"><span class="n">3</span> Add Scores</a>
+  </div>
+
+  <hr class="divider">
+
+  <div class="steps">
+
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h2>Open the Events page</h2>
+        <p>From any page on the site, open <kbd class="field">Sanctioning Info</kbd> in the top menu and choose <kbd class="field">Events</kbd>. This is the working list &mdash; separate from the public Events Calendar visitors see.</p>
+        <figure>
+          <img src="images/nav-menu.jpg" alt="Sanctioning Info menu open, with Events highlighted">
+          <figcaption>Sanctioning Info &rarr; Events</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h2>Click Add Event</h2>
+        <p>The Events list shows every trial on file. Click <kbd class="field">Add Event</kbd> in the top right to start a new one.</p>
+        <figure>
+          <img src="images/events-list.jpg" alt="Events list page with the Add Event button">
+          <figcaption>The Add Event button lives next to Outstanding Report and Notification Log.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h2>Name the event</h2>
+        <p>Give it a name people will recognize &mdash; usually the ranch or club hosting it. This is the only required field on the whole form.</p>
+        <figure>
+          <img src="images/event-name.jpg" alt="Event Name field filled in with Spring Creek Ranch Trial">
+          <figcaption>Event Name: the one field marked with a red asterisk.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h2>Set the dates and location</h2>
+        <p>Enter the <kbd class="field">Start Date</kbd> and <kbd class="field">End Date</kbd> &mdash; the <kbd class="field">Point Year</kbd> fills in on its own once you do (the season runs May&nbsp;1&ndash;Apr&nbsp;30, so a May event already counts toward next year's points). Then fill in where it's held: <kbd class="field">Trial Site</kbd>, <kbd class="field">Street Address</kbd>, <kbd class="field">City</kbd>, and <kbd class="field">State/Province</kbd>.</p>
+        <figure>
+          <img src="images/dates-location.jpg" alt="Dates and Location section filled in">
+          <figcaption>Point Year calculated automatically as 2028 from a May 2027 start date.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-body">
+        <h2>Add who to contact</h2>
+        <p>Fill in the <kbd class="field">Trial Host</kbd> name, phone, and email &mdash; this is who handlers and the Association reach out to with questions. If you've got one, drop in an <kbd class="field">Entry Link</kbd> or attach the <kbd class="field">Event Flyer</kbd> (PDF only) below it.</p>
+        <figure>
+          <img src="images/event-leadership.jpg" alt="Trial Host name, phone, and email filled in">
+          <figcaption>Entry Link and Event Flyer are optional &mdash; add them if you have them ready, or come back later.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">6</div>
+      <div class="step-body">
+        <h2>Say what the trial offers</h2>
+        <p>Click <kbd class="field">Add Offering</kbd> once for every Class / Stock / Venue combination you're running, and set how many runs each gets. Running both Open on cattle and Nursery on sheep? That's two rows.</p>
+        <figure>
+          <img src="images/planning-empty.jpg" alt="Planned Run Offerings table, empty, with Add Offering button">
+          <figcaption>Before: an empty offerings table.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/planning-filled.jpg" alt="Two offering rows: Open On-foot and Nursery On-foot, both Cattle, Arena, 2 planned runs">
+          <figcaption>After: Open On-foot &middot; Cattle &middot; Arena &middot; 2 planned runs, plus Nursery On-foot &middot; Cattle &middot; Arena &middot; 2 planned runs. Use Notes below it for anything else worth flagging.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">7</div>
+      <div class="step-body">
+        <h2>Leave Administrative Information alone</h2>
+        <p>You'll see a Sanction Fee and Results section further down &mdash; that's there so you can see where things stand, but it's locked to Trial Secretaries. An Admin fills that part in once the sanction fee comes through.</p>
+        <figure>
+          <img src="images/admin-section.jpg" alt="Administrative Information section, fields disabled">
+          <figcaption>Admin only &mdash; nothing to do here.</figcaption>
+        </figure>
+        <div class="callout note">
+          <strong>Note:</strong> leave <kbd class="field">Active</kbd> checked unless you're pulling the event down entirely &mdash; unchecking it hides the event from search.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">8</div>
+      <div class="step-body">
+        <h2>Save it</h2>
+        <p>Scroll to the bottom and click <kbd class="field">Save</kbd>. You'll land back on the Events list, where you can search for the event to confirm it's there.</p>
+        <figure>
+          <img src="images/saved-result.jpg" alt="Spring Creek Ranch Trial showing in the Events list after saving">
+          <figcaption>Saved &mdash; Spring Creek Ranch Trial, May 15&ndash;16, 2027.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">9</div>
+      <div class="step-body">
+        <h2>Set up your trials</h2>
+        <p>Go back into the event (click <kbd class="field">Edit</kbd> from the list) and scroll down to <kbd class="field">Trials</kbd>. Your Planned Run Offerings already created trials for you &mdash; one trial session per Stock/Venue combination, since a single session can host runs for more than one class. Spring Creek's Open and Nursery offerings share Cattle/Arena, so that's 2 trials, not 4.</p>
+        <p>They start out generic &mdash; same name, same date as the event's Start Date. For a one-day event that's already correct. Spring Creek runs two days, so each trial needs to land on the right one: click <kbd class="field">Edit</kbd> on a trial to rename it and set its date.</p>
+        <figure>
+          <img src="images/trial-edit-open.jpg" alt="Edit Trial form open, showing the auto-created trial's default name and date">
+          <figcaption>Still named "Cattle Arena - Trial 1," still dated May 15 &mdash; correct for day one, so renaming it to "Saturday" is all it needs.</figcaption>
+        </figure>
+        <p>For the second trial, change the date too &mdash; click into the date field's day segment and type the new value.</p>
+        <figure>
+          <img src="images/trial-edit-date.jpg" alt="Second trial renamed to Sunday with its date changed to May 16, 2027">
+          <figcaption>Renamed to "Sunday," date moved to May 16.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/trials-final.jpg" alt="Trials table showing Saturday May 15 and Sunday May 16">
+          <figcaption>Done &mdash; one trial per day, named so handlers and scorekeepers both know which is which.</figcaption>
+        </figure>
+        <div class="callout note">
+          <strong>Note:</strong> more offerings sharing a Stock/Venue combo, or a longer event, just means more auto-created trials to rename and re-date the same way &mdash; there's no bulk option, so budget a minute per trial.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="closing">
+    <h2>What happens after you save</h2>
+    <p>What the event's status shows depends on who saved it:</p>
+    <div class="status-pair">
+      <div class="status-card">
+        <span class="pill approved">Approved</span>
+        <p>If an Admin creates the event, it's approved immediately and visible right away on the public Events Calendar.</p>
+      </div>
+      <div class="status-card">
+        <span class="pill pending">Pending</span>
+        <p>If a Trial Secretary creates it, it starts <strong>Pending</strong>. The Admin team gets notified automatically and it goes public once approved.</p>
+      </div>
+    </div>
+    <div class="next-up">
+      Event's live &mdash; next up is opening it for entries. That's covered in <a href="../taking-entries/index.html"><strong>Take Entries</strong></a>, part 2 of this series.
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Adding Scores &ndash; MSSA How-To</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rokkitt:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --cream: #FAF8F3;
+    --white: #FFFFFF;
+    --ink: #2c2318;
+    --ink-soft: #5a4a38;
+    --brown: #8B6F47;
+    --brown-dark: #6d5838;
+    --brown-darker: #5a4a38;
+    --tan: #E5D4B8;
+    --tan-light: #f0e6d4;
+    --tan-lighter: #f5f0e8;
+    --tan-darker: #c9b896;
+    --warning: #c9a034;
+    --warning-ink: #7a6020;
+    --warning-bg: #fff8e9;
+    --success: #5a8a4a;
+    --success-bg: #eef5ea;
+    --danger: #a8463f;
+    --danger-bg: #faeceb;
+    --rail: var(--tan-darker);
+
+    --bg: var(--cream);
+    --surface: var(--white);
+    --text: var(--ink);
+    --text-soft: var(--ink-soft);
+    --accent: var(--brown);
+    --accent-strong: var(--brown-dark);
+    --card-border: var(--tan-darker);
+    --chip-bg: var(--tan-lighter);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #221a10;
+      --surface: #2c2115;
+      --text: #f2e9da;
+      --text-soft: #cdbda0;
+      --accent: #d8b98a;
+      --accent-strong: #e8cea0;
+      --card-border: #4a3a26;
+      --chip-bg: #3a2d1c;
+      --rail: #4a3a26;
+      --warning-bg: #3a2f12;
+      --warning-ink: #e3c877;
+      --success-bg: #1f2e1a;
+      --success: #8fc17e;
+      --danger-bg: #3a1f1c;
+      --danger: #e0918a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #221a10;
+    --surface: #2c2115;
+    --text: #f2e9da;
+    --text-soft: #cdbda0;
+    --accent: #d8b98a;
+    --accent-strong: #e8cea0;
+    --card-border: #4a3a26;
+    --chip-bg: #3a2d1c;
+    --rail: #4a3a26;
+    --warning-bg: #3a2f12;
+    --warning-ink: #e3c877;
+    --success-bg: #1f2e1a;
+    --success: #8fc17e;
+    --danger-bg: #3a1f1c;
+    --danger: #e0918a;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Public Sans", "Segoe UI", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  h1, h2, h3 { font-family: "Rokkitt", Georgia, serif; text-wrap: balance; color: var(--text); }
+
+  a { color: var(--accent-strong); }
+  a:not(.series-item) { text-decoration-color: var(--card-border); }
+
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 40px 24px 96px;
+  }
+
+  /* ---------- Header ---------- */
+
+  .masthead {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 32px;
+  }
+
+  .eyebrow {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent-strong);
+  }
+
+  .masthead h1 {
+    margin: 0;
+    font-size: clamp(32px, 5vw, 44px);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .masthead p {
+    margin: 4px 0 0;
+    color: var(--text-soft);
+    font-size: 17px;
+    max-width: 58ch;
+  }
+
+  /* ---------- Series stepper ---------- */
+
+  .series {
+    display: flex;
+    gap: 10px;
+    margin: 28px 0 8px;
+    flex-wrap: wrap;
+  }
+
+  .series-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--card-border);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-soft);
+    background: var(--surface);
+  }
+
+  .series-item .n {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    background: var(--chip-bg);
+    color: var(--text-soft);
+  }
+
+  .series-item.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--white, #fff);
+  }
+  .series-item.active .n { background: rgba(255,255,255,0.25); color: #fff; }
+
+  a.series-item {
+    text-decoration: none;
+    cursor: pointer;
+  }
+  a.series-item:hover { border-color: var(--accent); color: var(--accent-strong); }
+
+  hr.divider {
+    border: none;
+    border-top: 1px solid var(--card-border);
+    margin: 36px 0;
+  }
+
+  /* ---------- Steps ---------- */
+
+  .steps { position: relative; }
+
+  .step {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    gap: 20px;
+    padding-bottom: 44px;
+    position: relative;
+  }
+
+  .step:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 23px;
+    top: 48px;
+    bottom: -4px;
+    width: 2px;
+    background: var(--rail);
+  }
+
+  .step-num {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    font-family: "Rokkitt", serif;
+    font-weight: 600;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    z-index: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .step-body h2 {
+    margin: 2px 0 8px;
+    font-size: 22px;
+    font-weight: 600;
+  }
+
+  .step-body p { margin: 0 0 14px; }
+  .step-body p:last-of-type { margin-bottom: 0; }
+
+  .step-body ul {
+    margin: 0 0 14px;
+    padding-left: 20px;
+  }
+  .step-body li { margin-bottom: 6px; }
+
+  kbd.field {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--chip-bg);
+    color: var(--accent-strong);
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--card-border);
+  }
+
+  figure {
+    margin: 16px 0 0;
+  }
+
+  figure img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+    box-shadow: 0 2px 10px rgba(44, 35, 24, 0.08);
+  }
+
+  figcaption {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text-soft);
+    font-style: italic;
+  }
+
+  .callout {
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin: 16px 0 0;
+    font-size: 15px;
+  }
+
+  .callout.note {
+    background: var(--warning-bg);
+    color: var(--warning-ink);
+    border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  }
+
+  .callout.tip {
+    background: var(--success-bg);
+    color: var(--success);
+    border: 1px solid color-mix(in srgb, var(--success) 35%, transparent);
+  }
+
+  .callout.danger {
+    background: var(--danger-bg);
+    color: var(--danger);
+    border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  }
+
+  .callout strong { font-weight: 700; }
+
+  /* ---------- Closing ---------- */
+
+  .closing {
+    background: var(--surface);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 28px 28px 24px;
+    margin-top: 12px;
+  }
+
+  .closing h2 {
+    margin: 0 0 10px;
+    font-size: 20px;
+  }
+
+  .next-up {
+    font-size: 14px;
+    color: var(--text-soft);
+    padding-top: 16px;
+    border-top: 1px solid var(--card-border);
+  }
+
+  .next-up strong { color: var(--text); }
+
+  .closing p { margin: 0 0 12px; }
+  .closing p:last-of-type { margin-bottom: 0; }
+
+  @media (max-width: 520px) {
+    .step { grid-template-columns: 36px 1fr; gap: 14px; }
+    .step-num { width: 36px; height: 36px; font-size: 16px; }
+    .step:not(:last-child)::before { left: 17px; top: 36px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="masthead">
+    <span class="eyebrow">MSSA &middot; Trial Secretary Guide</span>
+    <h1>Adding Scores</h1>
+    <p>How to type up marked scribe sheets after the trial, calculate placings, and submit the event for approval. Last stop in this series.</p>
+  </div>
+
+  <div class="series">
+    <a class="series-item" href="../creating-an-event/index.html"><span class="n">1</span> Create an Event</a>
+    <a class="series-item" href="../taking-entries/index.html"><span class="n">2</span> Take Entries</a>
+    <span class="series-item active"><span class="n">3</span> Add Scores</span>
+  </div>
+
+  <hr class="divider">
+
+  <div class="steps">
+
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h2>Open Results Entry</h2>
+        <p>From any page, open <kbd class="field">Sanctioning Info</kbd> in the top menu and choose <kbd class="field">Results Entry</kbd>.</p>
+        <figure>
+          <img src="images/nav-menu.jpg" alt="Sanctioning Info menu open, with Results Entry highlighted">
+          <figcaption>Sanctioning Info &rarr; Results Entry.</figcaption>
+        </figure>
+        <div class="callout note">
+          <strong>Note:</strong> if you're an Admin, you'll also see a Pending Approval panel listing every event waiting on sign-off, with an Approve button on each. A Trial Secretary doesn't see this panel at all &mdash; it's not something you need to worry about here.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h2>Find the event and trial</h2>
+        <p>Search and select the event, then the trial. The event list shows a running scored-count next to each one, so you can tell at a glance what still needs attention.</p>
+        <figure>
+          <img src="images/select-trial.jpg" alt="Spring Creek Ranch Trial selected, showing 0 of 2 runs scored, status Not Submitted">
+          <figcaption>0 of 2 runs scored so far &mdash; nothing's been submitted yet.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h2>Type up what the scribe sheet says</h2>
+        <p>For each run, type in the <kbd class="field">Tie Time</kbd>, <kbd class="field">Time</kbd>, and <kbd class="field">Course Points</kbd> exactly as the judge marked them on the scribe sheet. Each field saves the moment you tab or click away &mdash; there's no separate Save button to remember.</p>
+        <figure>
+          <img src="images/grid-blank.jpg" alt="Results grid with Run #, Class, Handler, Dog, Tie Time, Time, Course Points columns, all blank">
+          <figcaption>One row per run, in run order.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/grid-first-saved.jpg" alt="Kathy Garner's run filled in and saved, with a green checkmark">
+          <figcaption>A green checkmark means it saved &mdash; "1 / 2 runs scored" updates live at the top.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/grid-both-saved.jpg" alt="Both runs filled in and saved">
+          <figcaption>Both runs in &mdash; 2 / 2 scored.</figcaption>
+        </figure>
+        <p>Pressing <kbd class="field">Enter</kbd> in any field saves it immediately too, without needing to click elsewhere first.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h2>Calculate placing and points</h2>
+        <p>Click <kbd class="field">Calculate Placing &amp; Points</kbd> &mdash; this is optional and safe to run any time, even with some runs still unscored. Pick a single class from the dropdown first if you only want to settle that one without touching classes that haven't finished running yet.</p>
+        <figure>
+          <img src="images/calculated.jpg" alt="Both runs now showing a Place and Finals Points value after calculating">
+          <figcaption>Both dogs are the only entry in their class here, so both place 1st.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-body">
+        <h2>Submit the event for approval</h2>
+        <p>Every run across the <em>whole event</em> needs a Time and Course Points before this will go through &mdash; not just the one trial you're looking at. Try it too early and you'll get told exactly how many runs are still missing.</p>
+        <figure>
+          <img src="images/validation-error.jpg" alt="Error message: 2 run(s) still need a Time and Total Points entered">
+          <figcaption>Caught early &mdash; nothing submitted yet.</figcaption>
+        </figure>
+        <p>Once every run has both, click <kbd class="field">Submit Event for Approval</kbd> again.</p>
+        <figure>
+          <img src="images/pending-badge.jpg" alt="Status badge now showing Pending Approval">
+          <figcaption>Submitted &mdash; now waiting on an Admin.</figcaption>
+        </figure>
+        <div class="callout tip">
+          <strong>Tip:</strong> if the sanction fee was already marked paid on the event before you submitted, there's nothing left to wait on &mdash; it goes straight to <strong>Approved</strong> instead of sitting in Pending.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="closing">
+    <h2>What's next</h2>
+    <p>Once an Admin approves it, the event's results go public. If you're ever scoring a trial that was run entirely off a paper spreadsheet, <kbd class="field">Download Scoring Sheet</kbd> / <kbd class="field">Upload Completed Score Sheet</kbd> next to Calculate can fill in a whole trial's worth of runs at once instead of typing each one by hand.</p>
+    <p>Want each obstacle's score on file instead of just the one combined Course Points number? That's a different screen &mdash; covered in <a href="../taking-entries/index.html">Taking Entries</a>, under each entry's own Edit page. It takes longer, so it's worth deciding which way you're scoring before the trial starts rather than mixing the two.</p>
+    <div class="next-up">
+      That's the full series &mdash; <strong>Creating an Event</strong>, <strong>Taking Entries</strong>, and <strong>Adding Scores</strong> cover a trial from first listing to final results.
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

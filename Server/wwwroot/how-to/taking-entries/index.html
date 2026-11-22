@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Taking Entries &ndash; MSSA How-To</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rokkitt:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --cream: #FAF8F3;
+    --white: #FFFFFF;
+    --ink: #2c2318;
+    --ink-soft: #5a4a38;
+    --brown: #8B6F47;
+    --brown-dark: #6d5838;
+    --brown-darker: #5a4a38;
+    --tan: #E5D4B8;
+    --tan-light: #f0e6d4;
+    --tan-lighter: #f5f0e8;
+    --tan-darker: #c9b896;
+    --warning: #c9a034;
+    --warning-ink: #7a6020;
+    --warning-bg: #fff8e9;
+    --success: #5a8a4a;
+    --success-bg: #eef5ea;
+    --rail: var(--tan-darker);
+
+    --bg: var(--cream);
+    --surface: var(--white);
+    --text: var(--ink);
+    --text-soft: var(--ink-soft);
+    --accent: var(--brown);
+    --accent-strong: var(--brown-dark);
+    --card-border: var(--tan-darker);
+    --chip-bg: var(--tan-lighter);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #221a10;
+      --surface: #2c2115;
+      --text: #f2e9da;
+      --text-soft: #cdbda0;
+      --accent: #d8b98a;
+      --accent-strong: #e8cea0;
+      --card-border: #4a3a26;
+      --chip-bg: #3a2d1c;
+      --rail: #4a3a26;
+      --warning-bg: #3a2f12;
+      --warning-ink: #e3c877;
+      --success-bg: #1f2e1a;
+      --success: #8fc17e;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #221a10;
+    --surface: #2c2115;
+    --text: #f2e9da;
+    --text-soft: #cdbda0;
+    --accent: #d8b98a;
+    --accent-strong: #e8cea0;
+    --card-border: #4a3a26;
+    --chip-bg: #3a2d1c;
+    --rail: #4a3a26;
+    --warning-bg: #3a2f12;
+    --warning-ink: #e3c877;
+    --success-bg: #1f2e1a;
+    --success: #8fc17e;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Public Sans", "Segoe UI", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  h1, h2, h3 { font-family: "Rokkitt", Georgia, serif; text-wrap: balance; color: var(--text); }
+
+  a { color: var(--accent-strong); }
+  a:not(.series-item) { text-decoration-color: var(--card-border); }
+
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 40px 24px 96px;
+  }
+
+  /* ---------- Header ---------- */
+
+  .masthead {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 32px;
+  }
+
+  .eyebrow {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent-strong);
+  }
+
+  .masthead h1 {
+    margin: 0;
+    font-size: clamp(32px, 5vw, 44px);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .masthead p {
+    margin: 4px 0 0;
+    color: var(--text-soft);
+    font-size: 17px;
+    max-width: 58ch;
+  }
+
+  /* ---------- Series stepper ---------- */
+
+  .series {
+    display: flex;
+    gap: 10px;
+    margin: 28px 0 8px;
+    flex-wrap: wrap;
+  }
+
+  .series-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--card-border);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-soft);
+    background: var(--surface);
+  }
+
+  .series-item .n {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    background: var(--chip-bg);
+    color: var(--text-soft);
+  }
+
+  .series-item.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--white, #fff);
+  }
+  .series-item.active .n { background: rgba(255,255,255,0.25); color: #fff; }
+
+  a.series-item {
+    text-decoration: none;
+    cursor: pointer;
+  }
+  a.series-item:hover { border-color: var(--accent); color: var(--accent-strong); }
+
+  hr.divider {
+    border: none;
+    border-top: 1px solid var(--card-border);
+    margin: 36px 0;
+  }
+
+  /* ---------- Steps ---------- */
+
+  .steps { position: relative; }
+
+  .step {
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    gap: 20px;
+    padding-bottom: 44px;
+    position: relative;
+  }
+
+  .step:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 23px;
+    top: 48px;
+    bottom: -4px;
+    width: 2px;
+    background: var(--rail);
+  }
+
+  .step-num {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 2px solid var(--accent);
+    color: var(--accent);
+    font-family: "Rokkitt", serif;
+    font-weight: 600;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    z-index: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .step-body h2 {
+    margin: 2px 0 8px;
+    font-size: 22px;
+    font-weight: 600;
+  }
+
+  .step-body p { margin: 0 0 14px; }
+  .step-body p:last-of-type { margin-bottom: 0; }
+
+  .step-body ul {
+    margin: 0 0 14px;
+    padding-left: 20px;
+  }
+  .step-body li { margin-bottom: 6px; }
+
+  kbd.field {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--chip-bg);
+    color: var(--accent-strong);
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--card-border);
+  }
+
+  figure {
+    margin: 16px 0 0;
+  }
+
+  figure img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+    box-shadow: 0 2px 10px rgba(44, 35, 24, 0.08);
+  }
+
+  figcaption {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text-soft);
+    font-style: italic;
+  }
+
+  .callout {
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin: 16px 0 0;
+    font-size: 15px;
+  }
+
+  .callout.note {
+    background: var(--warning-bg);
+    color: var(--warning-ink);
+    border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  }
+
+  .callout.tip {
+    background: var(--success-bg);
+    color: var(--success);
+    border: 1px solid color-mix(in srgb, var(--success) 35%, transparent);
+  }
+
+  .callout strong { font-weight: 700; }
+
+  /* ---------- Closing ---------- */
+
+  .closing {
+    background: var(--surface);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 28px 28px 24px;
+    margin-top: 12px;
+  }
+
+  .closing h2 {
+    margin: 0 0 10px;
+    font-size: 20px;
+  }
+
+  .next-up {
+    font-size: 14px;
+    color: var(--text-soft);
+    padding-top: 16px;
+    border-top: 1px solid var(--card-border);
+  }
+
+  .next-up strong { color: var(--text); }
+
+  .closing p { margin: 0 0 12px; }
+  .closing p:last-of-type { margin-bottom: 0; }
+
+  @media (max-width: 520px) {
+    .step { grid-template-columns: 36px 1fr; gap: 14px; }
+    .step-num { width: 36px; height: 36px; font-size: 16px; }
+    .step:not(:last-child)::before { left: 17px; top: 36px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="masthead">
+    <span class="eyebrow">MSSA &middot; Trial Secretary Guide</span>
+    <h1>Taking Entries</h1>
+    <p>How to enter a handler and dog into a trial, and generate the running order once everyone's in. Picks up right where Creating an Event left off.</p>
+  </div>
+
+  <div class="series">
+    <a class="series-item" href="../creating-an-event/index.html"><span class="n">1</span> Create an Event</a>
+    <span class="series-item active"><span class="n">2</span> Take Entries</span>
+    <a class="series-item" href="../adding-scores/index.html"><span class="n">3</span> Add Scores</a>
+  </div>
+
+  <hr class="divider">
+
+  <div class="steps">
+
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h2>Open Entries</h2>
+        <p>From any page, open <kbd class="field">Sanctioning Info</kbd> in the top menu and choose <kbd class="field">Entries</kbd>.</p>
+        <figure>
+          <img src="images/nav-menu.jpg" alt="Sanctioning Info menu open, with Entries highlighted">
+          <figcaption>Sanctioning Info &rarr; Entries.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h2>Select the Event and Trial</h2>
+        <p>Pick the event, then the specific trial you're entering dogs into &mdash; a two-day event like Spring Creek has one trial per day. This same screen is also where you'll come back to generate the running order and assign a Scorekeeper once entries are in.</p>
+        <figure>
+          <img src="images/select-trial.jpg" alt="Event and Trial dropdowns set to Spring Creek Ranch Trial, Saturday">
+          <figcaption>Spring Creek Ranch Trial &mdash; Saturday, May 15.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/empty-entries.jpg" alt="Entries toolbar with no entries found for this trial yet">
+          <figcaption>Nothing entered yet &mdash; the Generate Run Order and Scorekeeper controls are already here, just nothing to use them on.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h2>Add Entry, then find the Handler</h2>
+        <p>Click <kbd class="field">Add Entry</kbd> &mdash; the event carries over from what you had selected. Search by name or ID to find the handler; if they're not on file yet, a <kbd class="field">+ Add New Handler</kbd> button appears right below the search results.</p>
+        <figure>
+          <img src="images/handler-search.jpg" alt="Handler search results showing Kathy Garner">
+          <figcaption>Search first &mdash; most handlers who come to MSSA trials are already in the system.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <h2>Find the Dog &mdash; or add one</h2>
+        <p>Same idea for the dog: search by name first. Dog names repeat a lot (there were eight other "Scout"s on file before this one), so check the <kbd class="field">Owner</kbd> column rather than assuming the first match is right. If this handler's dog genuinely isn't there yet, fill in the New Dog form &mdash; the owner is already filled in for you.</p>
+        <figure>
+          <img src="images/dog-new.jpg" alt="Dog search showing several other dogs named Scout, with the New Dog form open below">
+          <figcaption>None of these "Scout"s belong to Kathy &mdash; adding a new one, owner pre-filled.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-body">
+        <h2>Check which run(s) they're entered in</h2>
+        <p>The grid lists every Class this event offers. Check the day(s) this dog is running, and check <kbd class="field">Paid</kbd> if the entry fee's already in hand &mdash; you can always come back and check it later once payment arrives.</p>
+        <figure>
+          <img src="images/select-runs.jpg" alt="Select Runs grid with Open On-foot, Saturday and Paid checked">
+          <figcaption>Open On-foot &middot; Saturday &middot; Paid.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">6</div>
+      <div class="step-body">
+        <h2>Add Entries, then do the next one</h2>
+        <p>Click <kbd class="field">Add Entries</kbd>. The Handler stays selected and the Dog field clears &mdash; handy for entering several dogs for the same person back to back. Entering a different handler next? Click <kbd class="field">Change</kbd> on the Handler card first.</p>
+        <p>Everything entered for this event shows up below, grouped by trial.</p>
+        <figure>
+          <img src="images/entries-list.jpg" alt="Entries for This Event showing two entries under Saturday (Cattle)">
+          <figcaption>Two down: Kathy Garner with Scout (Open, paid), Tim Gifford with Jett (Nursery, not yet paid).</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">7</div>
+      <div class="step-body">
+        <h2>Generate the running order</h2>
+        <p>Back on the Select Event/Trial screen, each class shows a Run Order of "&ndash;" until you generate one.</p>
+        <figure>
+          <img src="images/run-order-dash.jpg" alt="Open On-foot entry with Run Order shown as a dash">
+          <figcaption>Not yet assigned.</figcaption>
+        </figure>
+        <p>Click <kbd class="field">Generate Run Order</kbd>. Classes run in a fixed sequence (Open, Nursery, Intermediate, Novice, Junior), and dogs are shuffled randomly within each class &mdash; review the proposal and nudge anyone out of place with the arrows, or type a run number directly, before you commit to it.</p>
+        <figure>
+          <img src="images/review-run-order.jpg" alt="Review Run Order screen with editable run numbers and Finalize, Re-roll, Cancel buttons">
+          <figcaption>Not happy with the shuffle? <kbd class="field">Re-roll</kbd> draws a new random order instead of hand-adjusting.</figcaption>
+        </figure>
+        <p>Click <kbd class="field">Finalize</kbd> and the run order is set.</p>
+        <figure>
+          <img src="images/final-run-order.jpg" alt="Both entries now showing Run Order 1 in their respective classes">
+          <figcaption>Done &mdash; both classes now have a running order.</figcaption>
+        </figure>
+        <div class="callout note">
+          <strong>Note:</strong> a run order can still be edited later from this same screen (there's an "Edit Run Order" button next to Generate) if someone scratches or the order needs to change on the day.
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">8</div>
+      <div class="step-body">
+        <h2>Print scribe sheets for the judge</h2>
+        <p>Whether or not you end up typing results into the computer yourself, the judge or scribe out at the trial still needs something on paper. Pick a class from the <kbd class="field">Scribe Sheet</kbd> dropdown &mdash; or leave it on "All Classes" to get every class, each on its own page &mdash; and click <kbd class="field">Export to PDF</kbd>.</p>
+        <figure>
+          <img src="images/scribe-sheet-toolbar.jpg" alt="Scribe Sheet dropdown set to Only: Open On-foot, with Export to PDF enabled">
+          <figcaption>Scoped to just Open On-foot for this one.</figcaption>
+        </figure>
+        <p>The sheet lists everyone in run order, with blank columns for the judge or scribe to mark by hand as each dog runs &mdash; a tie-breaker time, each obstacle's points, the finish time. Those marked-up numbers are what get typed into the computer afterward, covered next in Add Scores.</p>
+        <figure>
+          <img src="images/scribe-sheet-pdf.jpg" alt="Printed scribe sheet with letterhead, run order, handler, dog, and blank columns for tie time, obstacle scores, course points, time, placing, and finals points">
+          <figcaption>Blank and ready &mdash; Run Order, Handler, and Dog already filled in; everything else is for the judge to mark.</figcaption>
+        </figure>
+        <p><kbd class="field">Export to Excel</kbd> does the same thing as a workbook instead of a PDF, if that's easier for whoever's running the computer to work from directly.</p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-num">9</div>
+      <div class="step-body">
+        <h2>Entering obstacle-by-obstacle scores (optional)</h2>
+        <p>This is for hosts who want each obstacle's score on file, not just the one combined number from <a href="../adding-scores/index.html">Add Scores</a>. It's optional, and it takes longer &mdash; figure on typing up to nine numbers per dog instead of one.</p>
+        <p>From the entries list for a trial, click <kbd class="field">Edit</kbd> on any entry, then scroll down to the <kbd class="field">Scoring</kbd> section.</p>
+        <figure>
+          <img src="images/obstacle-scores-blank.jpg" alt="Scoring section with nine blank Obstacle fields, a Penalty field, and a Course Points total">
+          <figcaption>One field per obstacle, plus Penalty.</figcaption>
+        </figure>
+        <p>Fill in each obstacle as the judge marked it. <kbd class="field">Course Points</kbd> totals them up live, right here, before you even save.</p>
+        <figure>
+          <img src="images/obstacle-scores-filled.jpg" alt="All nine obstacle fields filled in, with Course Points showing the live total of 78.00">
+          <figcaption>9+8+10+9+7+9+8+10+8 &mdash; Course Points updates as you go.</figcaption>
+        </figure>
+        <div class="callout note">
+          <strong>Note:</strong> pick one method per entry and stick with it. If Course Points was already typed in directly through Add Scores, filling in obstacles here afterward won't change it &mdash; the directly-entered number always wins. Decide at the start of the trial which way you're scoring, rather than mixing the two on the same entry.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="closing">
+    <h2>What's next</h2>
+    <p>While you're here, assign a <strong>Scorekeeper for this Trial</strong> (the dropdown just above the entries) if you haven't already &mdash; that's who logs scores as runs happen.</p>
+    <div class="next-up">
+      Entries are in and run order's set &mdash; next up is actually scoring each run. That's covered in <a href="../adding-scores/index.html"><strong>Add Scores</strong></a>, part 3 of this series.
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
