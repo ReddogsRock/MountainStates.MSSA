@@ -53,23 +53,33 @@
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF();
 
-        if (logoDataUrl) {
-            doc.addImage(logoDataUrl, 'JPEG', 14, 10, 20, 15.5);
-        }
-        const textX = logoDataUrl ? 40 : 14;
+        // Redrawn on every page via autoTable's didDrawPage, not just drawn once up
+        // front - otherwise a long list that spills past one page loses the
+        // letterhead on every page after the first.
+        const drawHeader = () => {
+            if (logoDataUrl) {
+                doc.addImage(logoDataUrl, 'JPEG', 14, 10, 20, 15.5);
+            }
+            const textX = logoDataUrl ? 40 : 14;
 
-        doc.setFontSize(11);
-        doc.text('Mountain States Stockdog Association', textX, 14);
-        doc.setFontSize(14);
-        doc.text(title, textX, 22);
+            doc.setFontSize(11);
+            doc.text('Mountain States Stockdog Association', textX, 14);
+            doc.setFontSize(14);
+            doc.text(title, textX, 22);
+        };
+
+        const topMargin = logoDataUrl ? 30 : 27;
+        drawHeader();
 
         doc.autoTable({
             head: [['Event', 'Dates', 'Results Received', 'Fee Paid']],
             body: rows,
-            startY: logoDataUrl ? 30 : 27,
+            startY: topMargin,
             theme: 'grid',
             styles: { fontSize: 9, lineWidth: 0.1, lineColor: [0, 0, 0] },
-            headStyles: { fillColor: [230, 230, 230], textColor: [0, 0, 0] }
+            headStyles: { fillColor: [230, 230, 230], textColor: [0, 0, 0] },
+            margin: { top: topMargin },
+            didDrawPage: () => drawHeader()
         });
 
         doc.save(fileName);

@@ -58,23 +58,30 @@
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ orientation: 'landscape' });
 
-        // Logo is 311x241 (~1.29:1).
-        if (logoDataUrl) {
-            doc.addImage(logoDataUrl, 'JPEG', 14, 8, 20, 15.5);
-        }
-        const textX = logoDataUrl ? 40 : 14;
+        // Logo is 311x241 (~1.29:1). Redrawn on every page via autoTable's
+        // didDrawPage (and at each manual addPage below), not just drawn once up
+        // front - otherwise any page after the first loses the letterhead.
+        const drawHeader = () => {
+            if (logoDataUrl) {
+                doc.addImage(logoDataUrl, 'JPEG', 14, 8, 20, 15.5);
+            }
+            const textX = logoDataUrl ? 40 : 14;
 
-        doc.setFontSize(11);
-        doc.text('Mountain States Stockdog Association', textX, 14);
-        doc.setFontSize(14);
-        doc.text(title, textX, 22);
+            doc.setFontSize(11);
+            doc.text('Mountain States Stockdog Association', textX, 14);
+            doc.setFontSize(14);
+            doc.text(title, textX, 22);
 
-        let y = logoDataUrl ? 28 : 27;
+            return logoDataUrl ? 28 : 27;
+        };
+
+        const topMargin = drawHeader();
+        let y = topMargin;
         let firstSection = true;
         for (const section of sections) {
             if ((pageBreakPerSection && !firstSection) || y > 180) {
                 doc.addPage();
-                y = 16;
+                y = drawHeader();
             }
             firstSection = false;
 
@@ -96,7 +103,8 @@
                     0: { cellWidth: 14 },  // Run Order
                     1: { cellWidth: 24 }   // Handler
                 },
-                margin: { left: 14, right: 14 }
+                margin: { top: topMargin, left: 14, right: 14 },
+                didDrawPage: () => drawHeader()
             });
 
             y = doc.lastAutoTable.finalY + 10;
@@ -141,30 +149,37 @@
 
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF();
-        let y = 16;
 
         // Logo is 311x241 (~1.29:1) - sized to roughly match the header text block
-        // to its right, not the tables further down the page.
-        if (logoDataUrl) {
-            doc.addImage(logoDataUrl, 'JPEG', 14, 10, 20, 15.5);
-        }
-        const textX = logoDataUrl ? 40 : 14;
+        // to its right. Redrawn on every page via autoTable's didDrawPage (and at
+        // each manual addPage below), not just drawn once up front - otherwise any
+        // page after the first loses the letterhead.
+        const drawHeader = () => {
+            let y = 16;
+            if (logoDataUrl) {
+                doc.addImage(logoDataUrl, 'JPEG', 14, 10, 20, 15.5);
+            }
+            const textX = logoDataUrl ? 40 : 14;
 
-        doc.setFontSize(14);
-        doc.text(headerLines[0], textX, y);
-        y += 8;
+            doc.setFontSize(14);
+            doc.text(headerLines[0], textX, y);
+            y += 8;
 
-        doc.setFontSize(11);
-        for (let i = 1; i < headerLines.length; i++) {
-            doc.text(headerLines[i], textX, y);
-            y += 6;
-        }
-        y = Math.max(y + 4, logoDataUrl ? 30 : 0);
+            doc.setFontSize(11);
+            for (let i = 1; i < headerLines.length; i++) {
+                doc.text(headerLines[i], textX, y);
+                y += 6;
+            }
+            return Math.max(y + 4, logoDataUrl ? 30 : 0);
+        };
+
+        const topMargin = drawHeader();
+        let y = topMargin;
 
         for (const section of sections) {
             if (y > 260) {
                 doc.addPage();
-                y = 16;
+                y = drawHeader();
             }
 
             doc.setFontSize(12);
@@ -178,10 +193,76 @@
                 theme: 'grid',
                 styles: { fontSize: 9, lineWidth: 0.1, lineColor: [0, 0, 0] },
                 headStyles: { fillColor: [230, 230, 230], textColor: [0, 0, 0] },
-                margin: { left: 14, right: 14 }
+                margin: { top: topMargin, left: 14, right: 14 },
+                didDrawPage: () => drawHeader()
             });
 
             y = doc.lastAutoTable.finalY + 10;
+        }
+
+        doc.save(fileName);
+    };
+
+    // One run-order sheet per Class, each its own gridlined table on its own page,
+    // under the same letterhead as "Export Results to PDF" - used by "Export Run
+    // Order to PDF".
+    window.mssaExportEntryRunOrderPdf = async (fileName, headerLines, sections, tableHead, logoUrl) => {
+        if (!window.jspdf) {
+            await window.mssaLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+        }
+        if (!window.jspdf.jsPDF.API.autoTable) {
+            await window.mssaLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js');
+        }
+
+        const logoDataUrl = await window.mssaGetLogoDataUrl(logoUrl);
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+
+        // Redrawn on every page via autoTable's didDrawPage (and at each manual
+        // addPage below), not just drawn once up front - otherwise any page after
+        // the first loses the letterhead.
+        const drawHeader = () => {
+            let y = 16;
+            if (logoDataUrl) {
+                doc.addImage(logoDataUrl, 'JPEG', 14, 10, 20, 15.5);
+            }
+            const textX = logoDataUrl ? 40 : 14;
+
+            doc.setFontSize(14);
+            doc.text(headerLines[0], textX, y);
+            y += 8;
+
+            doc.setFontSize(11);
+            for (let i = 1; i < headerLines.length; i++) {
+                doc.text(headerLines[i], textX, y);
+                y += 6;
+            }
+            return Math.max(y + 4, logoDataUrl ? 30 : 0);
+        };
+
+        let firstSection = true;
+        for (const section of sections) {
+            if (!firstSection) {
+                doc.addPage();
+            }
+            firstSection = false;
+
+            const startY = drawHeader();
+
+            doc.setFontSize(12);
+            doc.text(section.className, 14, startY);
+
+            doc.autoTable({
+                head: [tableHead],
+                body: section.rows,
+                startY: startY + 4,
+                theme: 'grid',
+                styles: { fontSize: 9, lineWidth: 0.1, lineColor: [0, 0, 0] },
+                headStyles: { fillColor: [230, 230, 230], textColor: [0, 0, 0] },
+                margin: { top: startY, left: 14, right: 14 },
+                didDrawPage: () => drawHeader()
+            });
         }
 
         doc.save(fileName);
@@ -252,6 +333,9 @@
                         </button>
                         <button class="btn btn-secondary btn-sm me-2" @onclick="() => editingRunOrder = !editingRunOrder" disabled="@(entries == null || !entries.Any())">
                             <span class="oi oi-pencil"></span> @(editingRunOrder ? "Done Editing Run Order" : "Edit Run Order")
+                        </button>
+                        <button class="btn btn-outline-secondary btn-sm me-2" @onclick="ExportRunOrderToPdf" disabled="@(entries == null || !entries.Any())">
+                            Export Run Order to PDF
                         </button>
                     }
                     <label for="scribeSheetClassKey" class="form-label me-1 mb-0">Scribe Sheet:</label>
@@ -1023,6 +1107,54 @@
         var logoUrl = $"{PageState.Alias.BaseUrl}/images/mssa-logo.jpg";
 
         await JSRuntime.InvokeVoidAsync("mssaExportEntryResultsPdf", fileName, headerLines, sections, logoUrl);
+    }
+
+    // One page per Class, in calling order, for printing/posting the day's run order -
+    // same report as the standalone Run Order view, available here too so a Trial
+    // Secretary doesn't have to leave the Entries page after setting it.
+    private async Task ExportRunOrderToPdf()
+    {
+        if (entries == null || !entries.Any())
+        {
+            return;
+        }
+
+        var evt = events?.FirstOrDefault(e => e.EventId == selectedEventId);
+        var trial = trials?.FirstOrDefault(t => t.TrialId == selectedTrialId);
+
+        var headerLines = new[]
+        {
+            "MSSA - Mountain States Stockdog Association",
+            evt?.EventName ?? "",
+            trial?.TrialName ?? "",
+            trial?.TrialDate.ToString("MMM dd, yyyy") ?? ""
+        };
+
+        var sections = entries
+            .GroupBy(e => new { e.ClassName, e.SubClassName })
+            .OrderBy(g => ClassRunOrder.IndexOf(g.Key.ClassName))
+            .ThenBy(g => g.Key.ClassName)
+            .ThenBy(g => g.Key.SubClassName)
+            .Select(g => new
+            {
+                className = $"{g.Key.ClassName} {g.Key.SubClassName}".Trim(),
+                rows = g
+                    .OrderBy(e => e.RunOrder ?? int.MaxValue)
+                    .Select(e => new[]
+                    {
+                        e.RunOrder?.ToString() ?? "-",
+                        e.HandlerName,
+                        e.DogName
+                    })
+                    .ToArray()
+            })
+            .ToArray();
+
+        var fileName = $"RunOrder_Trial{selectedTrialId}_{DateTime.Now:yyyyMMdd}.pdf";
+        var tableHead = new[] { "Run #", "Handler", "Dog" };
+        var logoUrl = $"{PageState.Alias.BaseUrl}/images/mssa-logo.jpg";
+
+        await JSRuntime.InvokeVoidAsync("mssaExportEntryRunOrderPdf", fileName, headerLines, sections, tableHead, logoUrl);
     }
 
     private static string FormatTime(TimeSpan? ts)

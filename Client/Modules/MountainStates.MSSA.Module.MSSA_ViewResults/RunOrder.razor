@@ -10,6 +10,112 @@
 @inject IMSSA_EventService EventService
 @inject IMSSA_ResultService ResultService
 
+<script suppress-error="BL9992">
+    // Explicitly fetches a script and waits for it to finish loading, rather than
+    // relying on a <script src> tag rendered by a Blazor component (not guaranteed to
+    // execute). Safe to call more than once for the same URL.
+    window.mssaRunOrderLoadScript = (src) => {
+        if (document.querySelector(`script[src="${src}"]`)) {
+            return Promise.resolve();
+        }
+        return new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.onload = () => resolve();
+            script.onerror = () => reject(new Error('Failed to load ' + src));
+            document.head.appendChild(script);
+        });
+    };
+
+    // Fetches the org logo once and caches it as a data URL (jsPDF's addImage needs a
+    // data URL or Image element, not a bare src). Own copy of the same helper used by
+    // the Entries/Results export buttons - a separate component's embedded <script>
+    // isn't guaranteed to have run yet if that page hasn't been visited this session.
+    window.mssaRunOrderGetLogoDataUrl = async (logoUrl) => {
+        if (window.__mssaLogoDataUrl) {
+            return window.__mssaLogoDataUrl;
+        }
+        try {
+            const response = await fetch(logoUrl);
+            const blob = await response.blob();
+            window.__mssaLogoDataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+            return window.__mssaLogoDataUrl;
+        } catch (e) {
+            return null; // missing/unreachable logo shouldn't block the export
+        }
+    };
+
+    // One run-order sheet per Class, each its own gridlined table on its own page,
+    // under a shared letterhead (logo, org name, Event, Trial, Date).
+    window.mssaExportRunOrderPdf = async (fileName, headerLines, sections, tableHead, logoUrl) => {
+        if (!window.jspdf) {
+            await window.mssaRunOrderLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+        }
+        if (!window.jspdf.jsPDF.API.autoTable) {
+            await window.mssaRunOrderLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js');
+        }
+
+        const logoDataUrl = await window.mssaRunOrderGetLogoDataUrl(logoUrl);
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+
+        // Logo is 311x241 (~1.29:1) - sized to roughly match the header text block to
+        // its right. Redrawn on every page via autoTable's didDrawPage, not just
+        // drawn once up front - otherwise a class with enough runs to spill onto a
+        // second page (or any page after the first) loses the letterhead.
+        const drawHeader = () => {
+            let y = 16;
+            if (logoDataUrl) {
+                doc.addImage(logoDataUrl, 'JPEG', 14, 10, 20, 15.5);
+            }
+            const textX = logoDataUrl ? 40 : 14;
+
+            doc.setFontSize(14);
+            doc.text(headerLines[0], textX, y);
+            y += 8;
+
+            doc.setFontSize(11);
+            for (let i = 1; i < headerLines.length; i++) {
+                doc.text(headerLines[i], textX, y);
+                y += 6;
+            }
+            return Math.max(y + 4, logoDataUrl ? 30 : 0);
+        };
+
+        let firstSection = true;
+        for (const section of sections) {
+            if (!firstSection) {
+                doc.addPage();
+            }
+            firstSection = false;
+
+            const startY = drawHeader();
+
+            doc.setFontSize(12);
+            doc.text(section.className, 14, startY);
+
+            doc.autoTable({
+                head: [tableHead],
+                body: section.rows,
+                startY: startY + 4,
+                theme: 'grid',
+                styles: { fontSize: 9, lineWidth: 0.1, lineColor: [0, 0, 0] },
+                headStyles: { fillColor: [230, 230, 230], textColor: [0, 0, 0] },
+                margin: { top: startY, left: 14, right: 14 },
+                didDrawPage: () => drawHeader()
+            });
+        }
+
+        doc.save(fileName);
+    };
+</script>
+
 <div class="container-fluid">
     @if (trial == null)
     {
@@ -22,7 +128,10 @@
                 <h2>@trial.TrialName - Run Order</h2>
                 <p class="text-muted mb-0">@evt?.EventName - @trial.TrialDate.ToString("MMM dd, yyyy") - @trial.Stock</p>
             </div>
-            <div class="col-auto">
+            <div class="col-auto d-flex gap-2">
+                <button class="btn btn-outline-secondary" @onclick="ExportRunOrderPdf" disabled="@(rows == null || !rows.Any())">
+                    Export to PDF
+                </button>
                 <ActionLink Action="Trials" Parameters="@($"id={trial.EventId}")" Text="Back to Trials" Class="btn btn-secondary" />
             </div>
         </div>
@@ -97,6 +206,58 @@
         {
             await logger.LogError(ex, "Error loading run order");
             AddModuleMessage("Error loading run order", MessageType.Error);
+        }
+    }
+
+    // One page per Class, in the same calling-order sequence shown on screen, for
+    // posting/printing the day's run order.
+    private async Task ExportRunOrderPdf()
+    {
+        if (rows == null || !rows.Any())
+        {
+            return;
+        }
+
+        try
+        {
+            var headerLines = new[]
+            {
+                "MSSA - Mountain States Stockdog Association",
+                evt?.EventName ?? "",
+                trial?.TrialName ?? "",
+                trial?.TrialDate.ToString("MMM dd, yyyy") ?? ""
+            };
+
+            var sections = rows
+                .GroupBy(r => new { r.ClassName, r.SubClassName })
+                .OrderBy(g => ClassRunOrder.IndexOf(g.Key.ClassName))
+                .ThenBy(g => g.Key.ClassName)
+                .ThenBy(g => g.Key.SubClassName)
+                .Select(g => new
+                {
+                    className = $"{g.Key.ClassName} {g.Key.SubClassName}".Trim(),
+                    rows = g
+                        .OrderBy(r => r.RunOrder)
+                        .Select(r => new[]
+                        {
+                            r.RunOrder?.ToString() ?? "-",
+                            r.HandlerName,
+                            r.DogName
+                        })
+                        .ToArray()
+                })
+                .ToArray();
+
+            var fileName = $"RunOrder_{trial?.TrialIdentifier ?? "Trial"}_{DateTime.Now:yyyyMMdd}.pdf";
+            var tableHead = new[] { "Run #", "Handler", "Dog" };
+            var logoUrl = $"{PageState.Alias.BaseUrl}/images/mssa-logo.jpg";
+
+            await JSRuntime.InvokeVoidAsync("mssaExportRunOrderPdf", fileName, headerLines, sections, tableHead, logoUrl);
+        }
+        catch (Exception ex)
+        {
+            await logger.LogError(ex, "Error exporting run order PDF for trial {TrialId}", trial?.TrialId);
+            AddModuleMessage("Error creating the PDF. Please try again.", MessageType.Error);
         }
     }
 }

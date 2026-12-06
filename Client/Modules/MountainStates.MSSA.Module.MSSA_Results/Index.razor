@@ -88,31 +88,39 @@
 
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF();
-        let y = 16;
 
         // Logo is 311x241 (~1.29:1) - sized to roughly match the header text block to
-        // its right, not the tables further down the page.
-        if (logoDataUrl) {
-            doc.addImage(logoDataUrl, 'JPEG', 14, 10, 20, 15.5);
-        }
-        const textX = logoDataUrl ? 40 : 14;
+        // its right. Redrawn on every page via autoTable's didDrawPage (and at each
+        // manual addPage below), not just drawn once up front - otherwise any page
+        // after the first (a forced per-section break, an overflow break, or a
+        // section whose own table spills past one page) loses the letterhead.
+        const drawHeader = () => {
+            let y = 16;
+            if (logoDataUrl) {
+                doc.addImage(logoDataUrl, 'JPEG', 14, 10, 20, 15.5);
+            }
+            const textX = logoDataUrl ? 40 : 14;
 
-        doc.setFontSize(14);
-        doc.text(headerLines[0], textX, y);
-        y += 8;
+            doc.setFontSize(14);
+            doc.text(headerLines[0], textX, y);
+            y += 8;
 
-        doc.setFontSize(11);
-        for (let i = 1; i < headerLines.length; i++) {
-            doc.text(headerLines[i], textX, y);
-            y += 6;
-        }
-        y = Math.max(y + 4, logoDataUrl ? 30 : 0);
+            doc.setFontSize(11);
+            for (let i = 1; i < headerLines.length; i++) {
+                doc.text(headerLines[i], textX, y);
+                y += 6;
+            }
+            return Math.max(y + 4, logoDataUrl ? 30 : 0);
+        };
+
+        const topMargin = drawHeader();
+        let y = topMargin;
 
         let firstSection = true;
         for (const section of sections) {
             if ((pageBreakPerSection && !firstSection) || y > 260) {
                 doc.addPage();
-                y = 16;
+                y = drawHeader();
             }
             firstSection = false;
 
@@ -127,7 +135,8 @@
                 theme: 'grid',
                 styles: { fontSize: 9, lineWidth: 0.1, lineColor: [0, 0, 0] },
                 headStyles: { fillColor: [230, 230, 230], textColor: [0, 0, 0] },
-                margin: { left: 14, right: 14 }
+                margin: { top: topMargin, left: 14, right: 14 },
+                didDrawPage: () => drawHeader()
             });
 
             y = doc.lastAutoTable.finalY + 10;
@@ -273,6 +282,9 @@
                 </button>
                 <button class="btn btn-outline-secondary btn-sm ms-2" @onclick="ExportResultsPdf" disabled="@(rows == null || !rows.Any())">
                     Export Results PDF
+                </button>
+                <button class="btn btn-outline-secondary btn-sm ms-2" @onclick="ExportRunOrderPdf" disabled="@(rows == null || !rows.Any())">
+                    Export Run Order to PDF
                 </button>
                 <br />
                 <small class="text-muted">
@@ -627,6 +639,61 @@
         catch (Exception ex)
         {
             await logger.LogError(ex, "Error exporting results PDF for trial {TrialId}", selectedTrialId);
+            errorMessage = "Error creating the PDF. Please try again.";
+        }
+    }
+
+    // One page per Class, in the same calling-order sequence as the Run Order page,
+    // for a Trial Secretary to print/post the day's running order from Results Entry
+    // without having to navigate away to the standalone Run Order view.
+    private async Task ExportRunOrderPdf()
+    {
+        if (rows == null || !rows.Any())
+        {
+            return;
+        }
+
+        try
+        {
+            var trial = trials?.FirstOrDefault(t => t.TrialId == selectedTrialId);
+
+            var headerLines = new[]
+            {
+                "MSSA - Mountain States Stockdog Association",
+                selectedEvent?.EventName ?? "",
+                trial?.TrialName ?? "",
+                trial?.TrialDate.ToString("MMM dd, yyyy") ?? ""
+            };
+
+            var sections = rows
+                .GroupBy(r => new { r.ClassName, r.SubClassName })
+                .OrderBy(g => ClassRunOrder.IndexOf(g.Key.ClassName))
+                .ThenBy(g => g.Key.ClassName)
+                .ThenBy(g => g.Key.SubClassName)
+                .Select(g => new
+                {
+                    className = $"{g.Key.ClassName} {g.Key.SubClassName}".Trim(),
+                    rows = g
+                        .OrderBy(r => r.RunOrder)
+                        .Select(r => new[]
+                        {
+                            r.RunOrder?.ToString() ?? "-",
+                            r.HandlerName,
+                            r.DogName
+                        })
+                        .ToArray()
+                })
+                .ToArray();
+
+            var fileName = $"RunOrder_{trial?.TrialIdentifier ?? "Trial"}_{DateTime.Now:yyyyMMdd}.pdf";
+            var tableHead = new[] { "Run #", "Handler", "Dog" };
+            var logoUrl = $"{PageState.Alias.BaseUrl}/images/mssa-logo.jpg";
+
+            await JSRuntime.InvokeVoidAsync("mssaExportResultsPdf", fileName, headerLines, sections, tableHead, logoUrl, true);
+        }
+        catch (Exception ex)
+        {
+            await logger.LogError(ex, "Error exporting run order PDF for trial {TrialId}", selectedTrialId);
             errorMessage = "Error creating the PDF. Please try again.";
         }
     }
