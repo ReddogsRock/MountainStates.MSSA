@@ -74,6 +74,32 @@ namespace MountainStates.MSSA.Module.MSSA_Events.Manager
                     return;
                 }
 
+                // Mailgun rejects the entire "to" list - all ~1000 addresses in the batch,
+                // not just the bad one - if a single address in it doesn't parse. Subscriber
+                // emails have never been format-validated at the point they're added (the
+                // bulk import, the admin's manual Add screen, and Sync-from-Role all skip
+                // it), so one bad row can silently block the whole batch it lands in. Drop
+                // anything malformed before building the batch rather than let it take down
+                // everyone else sharing that batch.
+                var invalidEmails = subscribers.Where(s => !Oqtane.Shared.Utilities.IsValidEmail(s.Email)).Select(s => s.Email).ToList();
+                if (invalidEmails.Count > 0)
+                {
+                    subscribers = subscribers.Where(s => Oqtane.Shared.Utilities.IsValidEmail(s.Email)).ToList();
+                    _logger.LogError("Skipped {Count} active subscriber(s) with an invalid email format for event {EventId}: {Emails}",
+                        invalidEmails.Count, evt.EventId, string.Join(", ", invalidEmails));
+                    _logManager.Log(Oqtane.Shared.LogLevel.Error, this, LogFunction.Create,
+                        "Skipped {Count} active subscriber(s) with an invalid email format for event {EventId}: {Emails}",
+                        invalidEmails.Count, evt.EventId, string.Join(", ", invalidEmails));
+                }
+
+                if (subscribers.Count == 0)
+                {
+                    _logger.LogError("No subscribers left with a valid email format - event announcement for {EventId} was not sent.", evt.EventId);
+                    _logManager.Log(Oqtane.Shared.LogLevel.Error, this, LogFunction.Create,
+                        "No subscribers left with a valid email format - event announcement for event {EventId} was not sent.", evt.EventId);
+                    return;
+                }
+
                 var client = _httpClientFactory.CreateClient("Mailgun");
                 var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"api:{apiKey}"));
                 client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", credentials);
