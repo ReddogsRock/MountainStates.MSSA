@@ -8,6 +8,8 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Oqtane.Enums;
+using Oqtane.Infrastructure;
 using Oqtane.Modules;
 using MountainStates.MSSA.Module.MSSA_Events.Models;
 using MountainStates.MSSA.Module.MSSA_Handlers.Models;
@@ -26,13 +28,22 @@ namespace MountainStates.MSSA.Module.MSSA_Events.Manager
         private readonly IMSSA_MailingListRepository _mailingListRepository;
         private readonly ILogger<MailgunService> _logger;
 
+        // Oqtane's own DB-backed logger, visible in Admin > Logs - added alongside the
+        // plain ILogger above because that one's output has no confirmed, checkable
+        // location on WinHost. Every outcome below (config guard, subscriber guard,
+        // Mailgun rejection, exception, and a successful send) is logged here too, so
+        // "did the announcement actually go out" can be answered from the admin UI
+        // instead of guessing from Mailgun's dashboard alone.
+        private readonly ILogManager _logManager;
+
         public MailgunService(IHttpClientFactory httpClientFactory, IConfiguration configuration,
-            IMSSA_MailingListRepository mailingListRepository, ILogger<MailgunService> logger)
+            IMSSA_MailingListRepository mailingListRepository, ILogger<MailgunService> logger, ILogManager logManager)
         {
             _httpClientFactory = httpClientFactory;
             _configuration = configuration;
             _mailingListRepository = mailingListRepository;
             _logger = logger;
+            _logManager = logManager;
         }
 
         public async Task SendEventAnnouncementAsync(MSSA_Event evt, string baseUrl, int moduleId)
@@ -49,6 +60,8 @@ namespace MountainStates.MSSA.Module.MSSA_Events.Manager
                     string.IsNullOrEmpty(fromAddress) || string.IsNullOrEmpty(templateName) || string.IsNullOrEmpty(apiKey))
                 {
                     _logger.LogError("Mailgun is not fully configured - event announcement for {EventId} was not sent.", evt.EventId);
+                    _logManager.Log(Oqtane.Shared.LogLevel.Error, this, LogFunction.Create,
+                        "Mailgun is not fully configured - event announcement for event {EventId} was not sent.", evt.EventId);
                     return;
                 }
 
@@ -56,6 +69,8 @@ namespace MountainStates.MSSA.Module.MSSA_Events.Manager
                 if (subscribers.Count == 0)
                 {
                     _logger.LogError("No active mailing list subscribers - event announcement for {EventId} was not sent.", evt.EventId);
+                    _logManager.Log(Oqtane.Shared.LogLevel.Error, this, LogFunction.Create,
+                        "No active mailing list subscribers - event announcement for event {EventId} was not sent.", evt.EventId);
                     return;
                 }
 
@@ -68,8 +83,13 @@ namespace MountainStates.MSSA.Module.MSSA_Events.Manager
                 var subject = $"New MSSA Event: {evt.EventName}";
                 var requestUrl = $"{baseApiUrl}/{domain}/messages";
 
+                var batchCount = 0;
+                var failedBatchCount = 0;
+
                 foreach (var batch in subscribers.Chunk(BatchSize))
                 {
+                    batchCount++;
+
                     // recipient-variables is what makes this a batch send - Mailgun splits
                     // delivery so each recipient's copy only shows their own address in To,
                     // never the rest of the batch. Per-recipient values (first_name) land in
@@ -93,15 +113,28 @@ namespace MountainStates.MSSA.Module.MSSA_Events.Manager
 
                     if (!response.IsSuccessStatusCode)
                     {
+                        failedBatchCount++;
                         var body = await response.Content.ReadAsStringAsync();
                         _logger.LogError("Mailgun send failed for event {EventId}, batch of {Count} ({StatusCode}): {Body}",
                             evt.EventId, batch.Length, response.StatusCode, body);
+                        _logManager.Log(Oqtane.Shared.LogLevel.Error, this, LogFunction.Create,
+                            "Mailgun rejected the event announcement for event {EventId}, batch of {Count} ({StatusCode}): {Body}",
+                            evt.EventId, batch.Length, response.StatusCode, body);
                     }
+                }
+
+                if (failedBatchCount == 0)
+                {
+                    _logManager.Log(Oqtane.Shared.LogLevel.Information, this, LogFunction.Create,
+                        "Event announcement sent for event {EventId} to {SubscriberCount} subscriber(s) in {BatchCount} batch(es).",
+                        evt.EventId, subscribers.Count, batchCount);
                 }
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error sending event announcement for event {EventId}", evt.EventId);
+                _logManager.Log(Oqtane.Shared.LogLevel.Error, this, LogFunction.Create, ex,
+                    "Error sending event announcement for event {EventId}", evt.EventId);
             }
         }
 
