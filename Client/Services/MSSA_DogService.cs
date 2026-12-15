@@ -62,7 +62,6 @@ namespace MountainStates.MSSA.Module.MSSA_Dogs.Services
         public async Task<List<MSSA_Dog>> SearchDogsAsync(
             string searchTerm,
             string breed,
-            bool? ownerIsMember,
             bool? includeInactive,
             int moduleId)
         {
@@ -72,8 +71,6 @@ namespace MountainStates.MSSA.Module.MSSA_Dogs.Services
                 queryParams.Add($"searchTerm={System.Uri.EscapeDataString(searchTerm)}");
             if (!string.IsNullOrWhiteSpace(breed))
                 queryParams.Add($"breed={System.Uri.EscapeDataString(breed)}");
-            if (ownerIsMember.HasValue)
-                queryParams.Add($"ownerIsMember={ownerIsMember.Value}");
             if (includeInactive.HasValue)
                 queryParams.Add($"includeInactive={includeInactive.Value}");
 

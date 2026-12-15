@@ -47,14 +47,6 @@
             </select>
         </div>
         <div class="col-md-2">
-            <label for="ownerMemberFilter" class="form-label">Owner Member</label>
-            <select id="ownerMemberFilter" class="form-select" @bind="selectedOwnerMember">
-                <option value="">All</option>
-                <option value="true">Yes</option>
-                <option value="false">No</option>
-            </select>
-        </div>
-        <div class="col-md-2">
             <label for="statusFilter" class="form-label">Status</label>
             <select id="statusFilter" class="form-select" @bind="selectedStatus">
                 <option value="">Active Only</option>
@@ -91,7 +83,6 @@
                         <th>Breed</th>
                         <th>Age</th>
                         <th>Owner</th>
-                        <th>Owner Member</th>
                         <th>Registration</th>
                         <th>Status</th>
                         <th>Actions</th>
@@ -113,16 +104,6 @@
                                 @if (dog.OwnerHandlerId.HasValue)
                                 {
                                     <text> (ID: @dog.OwnerHandlerId)</text>
-                                }
-                            </td>
-                            <td>
-                                @if (dog.OwnerIsMSSAMember)
-                                {
-                                    <span class="badge bg-success">Yes</span>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-secondary">No</span>
                                 }
                             </td>
                             <td>@dog.RegistrationNumber</td>
@@ -314,7 +295,6 @@
 
     private string searchTerm = "";
     private string selectedBreed = "";
-    private string selectedOwnerMember = "";
     private string selectedStatus = "";
 
     private bool hasSearched = false;
@@ -346,18 +326,11 @@
             hasSearched = true;
             dogs = null; // shows "Loading..." while the search is in flight
 
-            bool? ownerMemberFilter = null;
-            if (!string.IsNullOrEmpty(selectedOwnerMember))
-            {
-                ownerMemberFilter = selectedOwnerMember == "true";
-            }
-
             bool? includeInactive = selectedStatus == "all" ? true : false;
 
             dogs = await DogService.SearchDogsAsync(
                 searchTerm,
                 selectedBreed,
-                ownerMemberFilter,
                 includeInactive,
                 ModuleState.ModuleId
             );
@@ -388,7 +361,6 @@
     {
         searchTerm = "";
         selectedBreed = "";
-        selectedOwnerMember = "";
         selectedStatus = "";
         dogs = null;
         hasSearched = false;
@@ -418,7 +390,7 @@
         try
         {
             var term = isKeep ? keepSearchTerm : mergeSearchTerm;
-            var results = await DogService.SearchDogsAsync(term, null, null, false, ModuleState.ModuleId);
+            var results = await DogService.SearchDogsAsync(term, null, false, ModuleState.ModuleId);
 
             if (isKeep)
             {

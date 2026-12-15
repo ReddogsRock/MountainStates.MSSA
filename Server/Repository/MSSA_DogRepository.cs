@@ -247,7 +247,6 @@ namespace MountainStates.MSSA.Module.MSSA_Dogs.Repository
         public async Task<IEnumerable<MSSA_Dog>> SearchDogsAsync(
             string searchTerm = null,
             string breed = null,
-            bool? ownerIsMember = null,
             bool? includeInactive = null)
         {
             using var db = await _dbContextFactory.CreateDbContextAsync();
@@ -277,12 +276,6 @@ namespace MountainStates.MSSA.Module.MSSA_Dogs.Repository
             if (!string.IsNullOrWhiteSpace(breed))
             {
                 query = query.Where(d => d.Breed == breed);
-            }
-
-            // Filter by owner membership status
-            if (ownerIsMember.HasValue)
-            {
-                query = query.Where(d => d.OwnerIsMSSAMember == ownerIsMember.Value);
             }
 
             var dogs = await query

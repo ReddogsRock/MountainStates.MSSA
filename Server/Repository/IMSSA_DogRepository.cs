@@ -20,7 +20,6 @@ namespace MountainStates.MSSA.Module.MSSA_Dogs.Repository
         Task<IEnumerable<MSSA_Dog>> SearchDogsAsync(
             string searchTerm = null,
             string breed = null,
-            bool? ownerIsMember = null,
             bool? includeInactive = null);
 
         // Fuzzy duplicate check, used before creating a new dog - see MSSA_Dog.MatchScore.

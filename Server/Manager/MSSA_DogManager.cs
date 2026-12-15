@@ -61,14 +61,12 @@ namespace MountainStates.MSSA.Module.MSSA_Dogs.Manager
         public async Task<IEnumerable<MSSA_Dog>> SearchDogsAsync(
             string searchTerm,
             string breed,
-            bool? ownerIsMember,
             bool? includeInactive,
             int moduleId)
         {
             return await _repository.SearchDogsAsync(
                 searchTerm,
                 breed,
-                ownerIsMember,
                 includeInactive);
         }
 
