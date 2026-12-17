@@ -227,6 +227,28 @@ namespace MountainStates.MSSA.Module.MSSA_Events.Manager
                 return 0;
             }
 
+            // Same issue as SendEventAnnouncementAsync: Mailgun rejects the entire "to"
+            // list - every address in that batch, not just the bad one - if a single
+            // address in it doesn't parse. Here it's worse, since a rejected batch
+            // throws (deliberately, so the admin sees a real failure) rather than just
+            // logging and moving to the next batch - one bad address could otherwise
+            // abort the whole campaign, including batches never even attempted.
+            var invalidEmails = recipients.Where(s => !Oqtane.Shared.Utilities.IsValidEmail(s.Email)).Select(s => s.Email).ToList();
+            if (invalidEmails.Count > 0)
+            {
+                recipients = recipients.Where(s => Oqtane.Shared.Utilities.IsValidEmail(s.Email)).ToList();
+                _logger.LogError("Skipped {Count} recipient(s) with an invalid email format for this campaign send: {Emails}",
+                    invalidEmails.Count, string.Join(", ", invalidEmails));
+                _logManager.Log(Oqtane.Shared.LogLevel.Error, this, LogFunction.Create,
+                    "Skipped {Count} recipient(s) with an invalid email format for this campaign send: {Emails}",
+                    invalidEmails.Count, string.Join(", ", invalidEmails));
+            }
+
+            if (recipients.Count == 0)
+            {
+                return 0;
+            }
+
             var handlerIdsByEmail = await _mailingListRepository.GetHandlerIdsByEmailAsync();
 
             var client = _httpClientFactory.CreateClient("Mailgun");
