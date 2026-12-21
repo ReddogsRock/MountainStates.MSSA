@@ -104,11 +104,12 @@
             var eventId = int.Parse(PageState.QueryString["id"]);
             evt = await EventService.GetEventAsync(eventId, ModuleState.ModuleId);
 
-            // Same "current" window as Index.razor's event list - past, or within the
-            // next week, so a trial that hasn't happened yet still shows up here for
-            // its Run Order (there's just no results to show for it yet).
-            var eventTrials = await EventService.GetEventTrialsAsync(eventId, ModuleState.ModuleId);
-            trials = eventTrials.Where(t => t.TrialDate.Date <= DateTime.Today.AddDays(7)).ToList();
+            // Index.razor already decides whether the event itself is "current" (past,
+            // or starting within the next week). Once an event clears that bar, show
+            // every trial in it here - a multi-day event shouldn't hide its later days
+            // just because they haven't run yet; there's just no results to show for
+            // one yet.
+            trials = (await EventService.GetEventTrialsAsync(eventId, ModuleState.ModuleId)).ToList();
         }
         catch (Exception ex)
         {
