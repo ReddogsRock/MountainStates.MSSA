@@ -298,20 +298,27 @@ namespace MountainStates.MSSA.Module.MSSA_Entries.Repository
             var random = new Random();
             var ordered = new List<RunOrderEntry>();
 
-            var classNames = entries.Select(e => e.ClassName).Distinct().ToList();
-            var orderedClassNames = ClassRunOrder.Names
-                .Where(n => classNames.Contains(n))
-                .Concat(classNames.Where(n => !ClassRunOrder.Names.Contains(n)).OrderBy(n => n));
+            // Group by (ClassName, SubClassName), not ClassName alone - a class like
+            // Open or Nursery can have two rows sharing the same ClassName but a
+            // different SubClassName (On-foot vs Horseback), and matching on ClassName
+            // alone would shuffle and number both together as one combined group.
+            var classGroups = entries
+                .Select(e => new { e.ClassName, e.SubClassName })
+                .Distinct()
+                .OrderBy(g => ClassRunOrder.IndexOf(g.ClassName))
+                .ThenBy(g => g.ClassName)
+                .ThenBy(g => g.SubClassName)
+                .ToList();
 
-            foreach (var className in orderedClassNames)
+            foreach (var group in classGroups)
             {
                 var shuffled = entries
-                    .Where(e => e.ClassName == className)
+                    .Where(e => e.ClassName == group.ClassName && e.SubClassName == group.SubClassName)
                     .OrderBy(x => random.Next())
                     .ToList();
 
-                // Starts back at 1 for every class, rather than continuing to climb
-                // across the whole trial.
+                // Starts back at 1 for every class/subclass, rather than continuing to
+                // climb across the whole trial.
                 int runOrder = 1;
                 foreach (var entry in shuffled)
                 {
