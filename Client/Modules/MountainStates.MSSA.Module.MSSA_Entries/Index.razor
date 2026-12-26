@@ -409,8 +409,8 @@
                             {
                                 var index = i;
                                 var item = proposedRunOrder[index];
-                                var canMoveUp = index > 0 && proposedRunOrder[index - 1].ClassName == item.ClassName;
-                                var canMoveDown = index < proposedRunOrder.Count - 1 && proposedRunOrder[index + 1].ClassName == item.ClassName;
+                                var canMoveUp = index > 0 && proposedRunOrder[index - 1].ClassName == item.ClassName && proposedRunOrder[index - 1].SubClassName == item.SubClassName;
+                                var canMoveDown = index < proposedRunOrder.Count - 1 && proposedRunOrder[index + 1].ClassName == item.ClassName && proposedRunOrder[index + 1].SubClassName == item.SubClassName;
 
                                 <tr>
                                     <td>
@@ -850,11 +850,12 @@
     }
 
     // Swaps an item with its neighbor and renumbers. The caller only enables the arrow
-    // buttons when the swap stays within the same class block, so this never needs to
-    // re-check that itself - but the renumbering below still has to restart at 1 for
-    // every class (matching GetProposedRunOrderAsync's own numbering), not run a single
-    // flat count across the whole list - otherwise a swap in an earlier class would
-    // bump every later class's numbers past 1, N again.
+    // buttons when the swap stays within the same class/subclass block (e.g. Open
+    // On-foot vs Open Horseback are two separate blocks despite sharing a ClassName),
+    // so this never needs to re-check that itself - but the renumbering below still has
+    // to restart at 1 for every block (matching GetProposedRunOrderAsync's own
+    // numbering), not run a single flat count across the whole list - otherwise a swap
+    // in an earlier block would bump every later block's numbers past 1, N again.
     private void MoveProposalRow(int index, int direction)
     {
         var targetIndex = index + direction;
@@ -878,22 +879,22 @@
         SetProposalRunOrder(index, newPosition);
     }
 
-    // Moves the row at `index` to the given 1-based position within its own class block -
-    // same same-class constraint the arrows enforce, but lets a Trial Secretary jump
+    // Moves the row at `index` to the given 1-based position within its own class/subclass
+    // block - same constraint the arrows enforce, but lets a Trial Secretary jump
     // straight to a position instead of clicking repeatedly. Out-of-range input is
-    // clamped rather than rejected, since 0 and "past the end of the class" are the
+    // clamped rather than rejected, since 0 and "past the end of the block" are the
     // typos most likely to happen while typing.
     private void SetProposalRunOrder(int index, int newPosition)
     {
         var item = proposedRunOrder[index];
 
         var blockStart = index;
-        while (blockStart > 0 && proposedRunOrder[blockStart - 1].ClassName == item.ClassName)
+        while (blockStart > 0 && proposedRunOrder[blockStart - 1].ClassName == item.ClassName && proposedRunOrder[blockStart - 1].SubClassName == item.SubClassName)
         {
             blockStart--;
         }
         var blockEnd = index;
-        while (blockEnd < proposedRunOrder.Count - 1 && proposedRunOrder[blockEnd + 1].ClassName == item.ClassName)
+        while (blockEnd < proposedRunOrder.Count - 1 && proposedRunOrder[blockEnd + 1].ClassName == item.ClassName && proposedRunOrder[blockEnd + 1].SubClassName == item.SubClassName)
         {
             blockEnd++;
         }
@@ -916,13 +917,15 @@
     private void RenumberProposalRowsPerClass()
     {
         string lastClassName = null;
+        string lastSubClassName = null;
         int runOrder = 1;
         foreach (var item in proposedRunOrder)
         {
-            if (item.ClassName != lastClassName)
+            if (item.ClassName != lastClassName || item.SubClassName != lastSubClassName)
             {
                 runOrder = 1;
                 lastClassName = item.ClassName;
+                lastSubClassName = item.SubClassName;
             }
             item.RunOrder = runOrder++;
         }
